@@ -1,22 +1,176 @@
-version: '3'
-
 services:
-  user_service:
-    build: ./user_service
+  api_gateway:
+    image: traefik:v3.7
+    container_name: api_gateway
+
+    command:
+      - "--api.dashboard=true"
+      - "--api.insecure=true"
+
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+
+      - "--entrypoints.web.address=:8000"
+
+      - "--accesslog=true"
+      - "--log.level=INFO"
+
     ports:
-      - 8001:8001
+      - "8000:8000"
+      - "8080:8080"
+
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+
+    networks:
+      - backend_network
+
+    restart: unless-stopped
+
+  user_service:
+    build:
+      context: ./user_service
+
+    command:
+      - uvicorn
+      - main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8001"
+      - --root-path
+      - /api/users
+      - --proxy-headers
+      - --forwarded-allow-ips
+      - "*"
+
+    expose:
+      - "8001"
+
+    labels:
+      - "traefik.enable=true"
+
+      - "traefik.http.routers.users.rule=PathPrefix(`/api/users`)"
+      - "traefik.http.routers.users.entrypoints=web"
+
+      - "traefik.http.routers.users.middlewares=users-strip"
+      - "traefik.http.middlewares.users-strip.stripprefix.prefixes=/api/users"
+
+      - "traefik.http.services.users.loadbalancer.server.port=8001"
+
+    networks:
+      - backend_network
+
+    restart: unless-stopped
 
   product_service:
-    build: ./product_service
-    ports:
-      - 8002:8002
+    build:
+      context: ./product_service
+
+    command:
+      - uvicorn
+      - main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8002"
+      - --root-path
+      - /api/products
+      - --proxy-headers
+      - --forwarded-allow-ips
+      - "*"
+
+    expose:
+      - "8002"
+
+    labels:
+      - "traefik.enable=true"
+
+      - "traefik.http.routers.products.rule=PathPrefix(`/api/products`)"
+      - "traefik.http.routers.products.entrypoints=web"
+
+      - "traefik.http.routers.products.middlewares=products-strip"
+      - "traefik.http.middlewares.products-strip.stripprefix.prefixes=/api/products"
+
+      - "traefik.http.services.products.loadbalancer.server.port=8002"
+
+    networks:
+      - backend_network
+
+    restart: unless-stopped
 
   payement_service:
-    build: ./payement_service
-    ports:
-      - 8003:8003
+    build:
+      context: ./payement_service
+
+    command:
+      - uvicorn
+      - main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8003"
+      - --root-path
+      - /api/payments
+      - --proxy-headers
+      - --forwarded-allow-ips
+      - "*"
+
+    expose:
+      - "8003"
+
+    labels:
+      - "traefik.enable=true"
+
+      - "traefik.http.routers.payments.rule=PathPrefix(`/api/payments`)"
+      - "traefik.http.routers.payments.entrypoints=web"
+
+      - "traefik.http.routers.payments.middlewares=payments-strip"
+      - "traefik.http.middlewares.payments-strip.stripprefix.prefixes=/api/payments"
+
+      - "traefik.http.services.payments.loadbalancer.server.port=8003"
+
+    networks:
+      - backend_network
+
+    restart: unless-stopped
 
   order_service:
-    build: ./order_service
-    ports:
-      - 8004:8004
+    build:
+      context: ./order_service
+
+    command:
+      - uvicorn
+      - main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8004"
+      - --root-path
+      - /api/orders
+      - --proxy-headers
+      - --forwarded-allow-ips
+      - "*"
+
+    expose:
+      - "8004"
+
+    labels:
+      - "traefik.enable=true"
+
+      - "traefik.http.routers.orders.rule=PathPrefix(`/api/orders`)"
+      - "traefik.http.routers.orders.entrypoints=web"
+
+      - "traefik.http.routers.orders.middlewares=orders-strip"
+      - "traefik.http.middlewares.orders-strip.stripprefix.prefixes=/api/orders"
+
+      - "traefik.http.services.orders.loadbalancer.server.port=8004"
+
+    networks:
+      - backend_network
+
+    restart: unless-stopped
+
+networks:
+  backend_network:
+    driver: bridge
